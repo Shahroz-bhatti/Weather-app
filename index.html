@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Weather app</title>
+    <link rel="stylesheet" href="index.css" />
+  </head>
+  <body>
+    <div class="card">
+      <div class="search">
+        <input
+          type="text"
+          placeholder="Enter city Name "
+          class="search-input"
+        />
+        <ul class="myOptions">
+        </ul>
+        <button class="search-btn" onclick="">
+          <img src="/assets/search-icon.svg" alt="icon" class="search-img" />
+        </button>
+      </div>
+      <div class="error">
+        <p>Invalid City Name</p>
+      </div>
+      <div class="weather">
+        <img src="/assets/rain.png" alt="img" class="weather-icon" />
+        <h1 class="temp">22°C</h1>
+        <h2 class="city">New York</h2>
+        <div class="details">
+          <div class="col">
+            <img src="/assets/humidity.png" alt="" />
+            <div>
+              <p class="humidity">50%</p>
+              <p>Humidity</p>
+            </div>
+          </div>
+          <div class="col">
+            <img src="/assets/wind.icon.png" alt="" />
+            <div>
+              <p class="wind">12 km/h</p>
+              <p>Wind speed</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="location">Your current location</button>
+    </div>
+
+ <script>
+const apiKey = "b00a9bba0738badbc821ca16e8c810df";
+const apiUrl = "https://api.openweathermap.org/data/2.5/weather?units=metric&q=";
+const searchBox = document.querySelector(".search-input");
+const searchBtn = document.querySelector(".search-btn");
+const weatherIcon = document.querySelector(".weather-icon");
+const locationBtn = document.querySelector(".location");
+const suggestionsList = document.querySelector(".myOptions");
+
+async function checkWeather(city) {
+  const response = await fetch(apiUrl + city + `&appid=${apiKey}`);
+
+  if (response.status == 404) {
+    document.querySelector(".error").style.display = "block";
+    document.querySelector(".weather").style.display = "none";
+    return;
+  }
+
+  const data = await response.json();
+
+  document.querySelector(".city").innerHTML = data.name;
+  document.querySelector(".temp").innerHTML = Math.trunc(data.main.temp) + "°C";
+  document.querySelector(".humidity").innerHTML = data.main.humidity + "%";
+  document.querySelector(".wind").innerHTML = data.wind.speed + " km/h";
+
+  const iconMap = {
+    Clouds: "clouds.png",
+    Clear: "clear.png",
+    Drizzle: "drizzle.png",
+    Mist: "mist.png",
+    Rain: "rain.png",
+    Snow: "snow.png",
+    Smoke: "smoke.png",
+  };
+
+  weatherIcon.src = "assets/" + (iconMap[data.weather[0].main] || "clear.png");
+
+  document.querySelector(".weather").style.display = "block";
+  document.querySelector(".error").style.display = "none";
+}
+
+async function getCitySuggestions(query) {
+  if (query.length < 2) {
+    suggestionsList.innerHTML = "";
+    suggestionsList.classList.remove("show");
+    return;
+  }
+
+  const geoUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${query}&limit=5&appid=${apiKey}`;
+
+  try {
+    const response = await fetch(geoUrl);
+    const cities = await response.json();
+
+    suggestionsList.innerHTML = "";
+
+    if (cities.length > 0) {
+      cities.forEach((city) => {
+        const li = document.createElement("li");
+
+        li.textContent = city.state ? `${city.name}, ${city.state}` : city.name;
+        li.addEventListener("click", () => {
+          searchBox.value = city.name;
+          checkWeather(city.name);
+          suggestionsList.innerHTML = "";
+          suggestionsList.classList.remove("show");
+        });
+
+        suggestionsList.appendChild(li);
+      });
+
+      suggestionsList.classList.add("show");
+    }
+  } catch (error) {
+    console.error("Error fetching city suggestions:", error);
+  }
+}
+
+let debounceTimer;
+searchBox.addEventListener("input", (e) => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    getCitySuggestions(e.target.value);
+  }, 200);
+});
+
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search")) {
+    suggestionsList.classList.remove("show");
+  }
+});
+
+searchBtn.addEventListener("click", () => {
+  checkWeather(searchBox.value.trim());
+});
+searchBox.addEventListener("keypress", (e) => {
+  if (e.key === "Enter") {
+    checkWeather(searchBox.value.trim());
+  }
+});
+locationBtn.addEventListener("click", () => {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(getLocationWeather, handleLocationError);
+  } else {
+    alert("Browser does not support location.");
+  }
+});
+
+async function getLocationWeather(position) {
+  const lat = position.coords.latitude;
+  const lon = position.coords.longitude;
+
+  const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`;
+
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.name) {
+      alert("Unable to detect your city.");
+      return;
+    }
+
+    searchBox.value = data.name;
+    checkWeather(data.name);
+  } catch (error) {
+    alert("Error fetching location weather.");
+  }
+}
+
+function handleLocationError() {
+  alert("Please allow location access.");
+}
+</script>
+  </body>
+</html>
